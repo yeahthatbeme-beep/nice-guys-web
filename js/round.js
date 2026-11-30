@@ -2,7 +2,7 @@ import { html, useState, useMemo, TopBar, IconBtn, act, go, back, useLive, Confi
 import * as Repo from './repo.js';
 import { TagLogic, formatToPar } from './logic.js';
 import { readUdiscFile, nameFromFile } from './udisc.js';
-import { UdiscImportDialog, IMPORT_NEW } from './import.js';
+import { UdiscImportDialog, IMPORT_NEW, HowToImportDialog } from './import.js';
 import { toast } from './ui.js';
 
 const toDateInput = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
@@ -27,6 +27,7 @@ export function NewRoundScreen({ clubId, uid }) {
   const [addPlayer, setAddPlayer] = useState(false);
   const [imported, setImported] = useState(null); // { result, fileName }
   const [importing, setImporting] = useState(false);
+  const [howTo, setHowTo] = useState(false);
 
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const group = groups.find((g) => g.id === groupId);
@@ -88,8 +89,10 @@ export function NewRoundScreen({ clubId, uid }) {
     <${TopBar} title="Record round" onBack=${() => back(`/club/${clubId}`)}
       actions=${html`<button class="btn" style="margin-right:6px" disabled=${!complete || saving} onClick=${save}>${saving ? 'Saving…' : 'Save'}</button>`} />
     <main class="page">
-      <button class="btn outline block" style="margin-bottom:14px" disabled=${importing} onClick=${pickFile}>
-        ${importing ? 'Importing…' : 'Import from UDisc'}</button>
+      <div class="row" style="flex-wrap:nowrap;margin-bottom:14px">
+        <button class="btn outline" style="flex:1" disabled=${importing} onClick=${pickFile}>${importing ? 'Importing…' : 'Import from UDisc'}</button>
+        <button class="btn text" onClick=${() => setHowTo(true)}>How to import</button>
+      </div>
       <label class="field"><span>Course</span><input value=${course} onInput=${(e) => setCourse(e.target.value)} /></label>
       ${recentCourses.length && !course ? html`<div class="chips">${recentCourses.map((c) => html`<button class="chip" onClick=${() => {
         setCourse(c); const r = past.find((x) => x.courseName === c);
@@ -130,6 +133,7 @@ export function NewRoundScreen({ clubId, uid }) {
           <div class="main"><div class="title">${c.playerName}</div><div class="sub">${c.before == null ? 'New tag' : c.before === c.after ? `Keeps #${c.before}` : c.after < c.before ? `Up from #${c.before}` : `Down from #${c.before}`}</div></div></div>`)}`
         : group && order.length ? html`<p class="muted">Enter every score to preview the tag swap.</p>` : null}
     </main>
+    ${howTo ? html`<${HowToImportDialog} onClose=${() => setHowTo(false)} />` : null}
     ${imported && !imported.closed ? html`<${UdiscImportDialog} result=${imported.result} fileName=${imported.fileName} players=${players}
       onClose=${() => setImported((x) => (x ? { ...x, closed: true } : x))} onApply=${applyImport} />` : null}
     ${addPlayer ? html`<${FieldsDialog} title="New player" label1="Name" label2="PDGA # (optional)" confirm="Add" onClose=${() => setAddPlayer(false)}

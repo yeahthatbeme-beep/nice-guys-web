@@ -50,3 +50,48 @@ export function UdiscImportDialog({ result, fileName, players, onApply, onClose 
 }
 
 export const IMPORT_NEW = NEW;
+
+// ---------- How-to (same text as the Android app) ----------
+const STEPS = [
+  ['Export the results from UDisc', [
+    'Wait until every card is submitted and the event is final.',
+    'UDisc app: open the league event, go to Scores, and tap Export. Save the file to your phone (Files or Downloads).',
+    'udisc.com: open the event page, go to the Scores tab, and click Export. It downloads an .xlsx file.',
+  ]],
+  ['Start the import', [
+    'In Nice Guys, open your club and tap Record round (on the Board or Rounds tab). Only club admins see it.',
+    'Tap Import from UDisc and choose the file you exported. On iPhone, tap Browse and look in Downloads.',
+  ]],
+  ['Check who is who', [
+    'Each UDisc player shows their score and the club player they matched, by UDisc username, PDGA number or name.',
+    'Change a match with the menu next to the name. Pick + Add as new player for someone not in the club yet, or Skip to leave them out.',
+    'If the event had several divisions, choose which ones count.',
+    'Tap Use scores. Matches are remembered, so next week it is automatic.',
+  ]],
+  ['Swap the tags and save', [
+    'The date, par, course and scores are filled in for you. Fix the course name if you like.',
+    'Pick the bag tag group. Leave "Give new players the next tags" on so first-timers get a tag.',
+    'Check the tag swap preview, then tap Save. Tags, the leaderboard and profiles update for everyone.',
+  ]],
+];
+const TIPS = [
+  'Players with no score (DNF) are skipped automatically.',
+  'Ties go to whoever came in holding the lower tag, the same as a hand-entered round.',
+  'Imported the wrong file? Open the round and delete it. Tags go back, as long as it is still the latest round or challenge in that group.',
+  'The import only reads scores. It never changes anything in UDisc.',
+];
+
+export function HowToImportDialog({ onClose }) {
+  return html`<${Dialog} title="How to import from UDisc" onClose=${onClose}
+    actions=${html`<button class="btn text" onClick=${onClose}>Got it</button>`}>
+    <p class="muted small">For club admins. Takes about a minute after league night.</p>
+    ${STEPS.map(([title, lines], i) => html`<div style="margin:14px 0">
+      <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:12px">
+        <span class="tagbadge one" style="min-width:32px;height:32px;font-size:15px">${i + 1}</span>
+        <div><div class="title" style="font-weight:800;margin-top:4px">${title}</div>
+          <ul style="margin:6px 0 0;padding-left:18px">${lines.map((l) => html`<li class="small" style="margin:4px 0">${l}</li>`)}</ul></div>
+      </div></div>`)}
+    <div class="section" style="margin-top:18px">Good to know</div>
+    <ul style="margin:0;padding-left:18px">${TIPS.map((t) => html`<li class="small muted" style="margin:4px 0">${t}</li>`)}</ul>
+  <//>`;
+}
