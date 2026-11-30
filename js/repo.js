@@ -165,11 +165,15 @@ export async function deleteClub(club) {
 
 // ---------- Players ----------
 
-export async function addPlayer(clubId, name, pdga = '') {
+export async function addPlayer(clubId, name, pdga = '', udiscUsername = '') {
   const ref = doc(playersCol(clubId));
-  await setDoc(ref, { name: name.trim(), pdgaNumber: pdga.trim(), linkedUid: '', createdAt: now() });
+  await setDoc(ref, { name: name.trim(), pdgaNumber: pdga.trim(), linkedUid: '', udiscUsername: udiscUsername.trim(), createdAt: now() });
   return ref.id;
 }
+
+/** Remember a player's UDisc username so future imports match them automatically. */
+export const setUdiscUsername = (clubId, playerId, username) =>
+  updateDoc(doc(playersCol(clubId), playerId), { udiscUsername: username.trim() });
 
 export const updatePlayer = (clubId, playerId, name, pdga) =>
   updateDoc(doc(playersCol(clubId), playerId), { name: name.trim(), pdgaNumber: pdga.trim() });

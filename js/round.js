@@ -1,6 +1,9 @@
 import { html, useState, useMemo, TopBar, IconBtn, act, go, back, useLive, Confirm, FieldsDialog, TagBadge, Empty, share, formatDate } from './ui.js';
 import * as Repo from './repo.js';
 import { TagLogic, formatToPar } from './logic.js';
+import { readUdiscFile, nameFromFile } from './udisc.js';
+import { UdiscImportDialog, IMPORT_NEW } from './import.js';
+import { toast } from './ui.js';
 
 const toDateInput = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const fromDateInput = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12, 0).getTime(); };
@@ -22,6 +25,8 @@ export function NewRoundScreen({ clubId, uid }) {
   const [scores, setScores] = useState({});
   const [saving, setSaving] = useState(false);
   const [addPlayer, setAddPlayer] = useState(false);
+  const [imported, setImported] = useState(null); // { result, fileName }
+  const [importing, setImporting] = useState(false);
 
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const group = groups.find((g) => g.id === groupId);
@@ -43,12 +48,48 @@ export function NewRoundScreen({ clubId, uid }) {
     await act(async () => { const id = await Repo.saveRound(clubId, draft, untagged); location.replace(`#/club/${clubId}/round/${id}`); }, 'Round saved');
     setSaving(false);
   };
+  const pickFile = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      try { setImported({ result: await readUdiscFile(f), fileName: f.name }); }
+      catch (e) { toast(e.message || "Couldn't read that file"); }
+    };
+    input.click();
+  };
+  const applyImport = async (rows) => {
+    setImporting(true);
+    await act(async () => {
+      const newOrder = [];
+      const newScores = {};
+      for (const r of rows) {
+        let id = r.target;
+        if (id === IMPORT_NEW) id = await Repo.addPlayer(clubId, r.name, r.pdga, r.username);
+        else if (r.username && byId[id]?.udiscUsername !== r.username) await Repo.setUdiscUsername(clubId, id, r.username);
+        newOrder.push(id);
+        newScores[id] = String(r.score);
+      }
+      setOrder(newOrder);
+      setScores(newScores);
+      const { result, fileName } = imported || {};
+      if (result?.playedAt) setDate(result.playedAt);
+      if (result?.par && !parText) setPar(String(result.par));
+      if (!course && fileName) setCourse(nameFromFile(fileName));
+      if (!notes) setNotes('Imported from UDisc');
+    }, `Imported ${rows.length} scores. Pick the tag group and save.`);
+    setImporting(false);
+  };
   const others = players.filter((p) => !order.includes(p.id) && p.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return html`
     <${TopBar} title="Record round" onBack=${() => back(`/club/${clubId}`)}
       actions=${html`<button class="btn" style="margin-right:6px" disabled=${!complete || saving} onClick=${save}>${saving ? 'Saving…' : 'Save'}</button>`} />
     <main class="page">
+      <button class="btn outline block" style="margin-bottom:14px" disabled=${importing} onClick=${pickFile}>
+        ${importing ? 'Importing…' : 'Import from UDisc'}</button>
       <label class="field"><span>Course</span><input value=${course} onInput=${(e) => setCourse(e.target.value)} /></label>
       ${recentCourses.length && !course ? html`<div class="chips">${recentCourses.map((c) => html`<button class="chip" onClick=${() => {
         setCourse(c); const r = past.find((x) => x.courseName === c);
@@ -89,6 +130,8 @@ export function NewRoundScreen({ clubId, uid }) {
           <div class="main"><div class="title">${c.playerName}</div><div class="sub">${c.before == null ? 'New tag' : c.before === c.after ? `Keeps #${c.before}` : c.after < c.before ? `Up from #${c.before}` : `Down from #${c.before}`}</div></div></div>`)}`
         : group && order.length ? html`<p class="muted">Enter every score to preview the tag swap.</p>` : null}
     </main>
+    ${imported && !imported.closed ? html`<${UdiscImportDialog} result=${imported.result} fileName=${imported.fileName} players=${players}
+      onClose=${() => setImported((x) => (x ? { ...x, closed: true } : x))} onApply=${applyImport} />` : null}
     ${addPlayer ? html`<${FieldsDialog} title="New player" label1="Name" label2="PDGA # (optional)" confirm="Add" onClose=${() => setAddPlayer(false)}
       onSubmit=${(n, pdga) => act(async () => { const id = await Repo.addPlayer(clubId, n, pdga); setOrder((o) => [...o, id]); setScores((s) => ({ ...s, [id]: '' })); })} />` : null}`;
 }
