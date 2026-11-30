@@ -182,7 +182,22 @@ function MyProfileScreen({ uid }) {
       onSubmit=${(n) => act(() => Repo.updateDisplayName(n), 'Saved', () => setName(n.trim()))} />` : null}
     ${dlg === 'delete' ? html`<${Confirm} title="Delete your account?" confirm="Delete forever" danger onClose=${() => setDlg(null)}
       message="This permanently deletes your login and profile, unlinks you from your players, and removes you from every club. Scores and tag history stay with the clubs under your player name. This can't be undone."
-      onConfirm=${() => act(() => Repo.deleteMyAccount())} />` : null}`;
+      onConfirm=${() => Repo.deleteMyAccount().catch((e) => { if (e.code === 'needs-reauth') setDlg('reauth'); else act(() => Promise.reject(e)); })} />` : null}
+    ${dlg === 'reauth' ? html`<${ReauthDialog} onClose=${() => setDlg(null)} />` : null}`;
+}
+
+function ReauthDialog({ onClose }) {
+  const method = Repo.signInMethod();
+  const [pw, setPw] = useState('');
+  const go2 = () => act(() => Repo.reauthAndDelete(method === 'password' ? pw : null), 'Account deleted', onClose);
+  return html`<${Dialog} title="Confirm it's you" onClose=${onClose} actions=${html`
+    <button class="btn text" onClick=${onClose}>Cancel</button>
+    <button class="btn text danger" disabled=${method === 'password' && pw.length < 6} onClick=${go2}>Delete forever</button>`}>
+    <p class="muted">For security, Google needs you to confirm your sign-in before your account can be deleted.</p>
+    ${method === 'password' ? html`<label class="field"><span>Password</span>
+      <input type="password" value=${pw} onInput=${(e) => setPw(e.target.value)} autocomplete="current-password" autofocus /></label>`
+      : html`<p>Tap Delete forever, then pick your Google account.</p>`}
+  <//>`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

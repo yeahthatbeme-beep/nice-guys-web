@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebas
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, sendPasswordResetEmail, signOut as fbSignOut, GoogleAuthProvider,
-  signInWithPopup, deleteUser,
+  signInWithPopup, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
@@ -332,8 +332,23 @@ export async function deleteMyAccount() {
     await deleteUser(user);
   } catch (e) {
     if (e?.code === 'auth/requires-recent-login') {
-      throw new Error('For security, sign out, sign back in, and tap Delete again.');
+      const err = new Error('Confirm it\'s you to finish deleting your account.');
+      err.code = 'needs-reauth';
+      throw err;
     }
     throw e;
   }
+}
+
+/** How the signed-in user can re-confirm: 'password' or 'google'. */
+export const signInMethod = () =>
+  auth.currentUser?.providerData.some((p) => p.providerId === 'password') ? 'password' : 'google';
+
+/** Re-confirm identity (Google requires this before deleting an older login), then delete. */
+export async function reauthAndDelete(password) {
+  const user = auth.currentUser;
+  if (!user) return;
+  if (password != null) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  await deleteUser(user);
 }
