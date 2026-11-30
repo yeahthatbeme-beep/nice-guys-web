@@ -204,6 +204,6 @@ export const winPct = (p) => {
 export function needsActionFrom(ch, uid, isAdmin) {
   const party = uid === ch.challengerUid || (ch.opponentUid && uid === ch.opponentUid);
   if (ch.status === 'pending') return uid === ch.opponentUid || (isAdmin && !ch.opponentUid);
-  if (ch.status === 'reported') return uid !== ch.reportedByUid && (party || (isAdmin && !ch.opponentUid));
+  if (ch.status === 'reported') return (uid !== ch.reportedByUid && party) || (isAdmin && !ch.opponentUid);
   return false;
 }

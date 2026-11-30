@@ -51,7 +51,8 @@ export function ChallengeCard({ clubId, ch, group, uid, isAdmin, highlight }) {
 
   const buttons = [];
   if (ch.status === 'pending') {
-    if (isO || (isAdmin && !isC)) {
+    // An admin answers for a player with no account, even in their own challenge.
+    if (isO || (isAdmin && (!isC || !ch.opponentUid))) {
       buttons.push(html`<button class="btn" onClick=${() => act(() => Repo.respondToChallenge(clubId, ch, true), 'Challenge accepted')}>Accept</button>`);
       buttons.push(html`<button class="btn outline" onClick=${() => act(() => Repo.respondToChallenge(clubId, ch, false))}>Decline</button>`);
     }
@@ -60,7 +61,7 @@ export function ChallengeCard({ clubId, ch, group, uid, isAdmin, highlight }) {
     if (party || isAdmin) buttons.push(html`<button class="btn" onClick=${() => setReporting(true)}>Enter scores</button>`);
     if (isC) buttons.push(html`<button class="btn text" onClick=${() => act(() => Repo.cancelChallenge(clubId, ch))}>Withdraw</button>`);
   } else if (ch.status === 'reported') {
-    if (uid !== ch.reportedByUid && (party || isAdmin)) {
+    if ((uid !== ch.reportedByUid && (party || isAdmin)) || (isAdmin && !ch.opponentUid)) {
       buttons.push(html`<button class="btn" onClick=${() => act(() => Repo.confirmChallenge(clubId, ch), 'Confirmed. Tags updated')}>Confirm scores</button>`);
       buttons.push(html`<button class="btn outline" onClick=${() => act(() => Repo.disputeChallenge(clubId, ch), 'Sent back for new scores')}>Scores are wrong</button>`);
     } else if (uid === ch.reportedByUid) {
